@@ -42,7 +42,7 @@ jobs:
           source.dir = .
           source.include_exts = py,png,jpg,kv,atlas,json,txt
           version = 1.0.0
-          requirements = python3,kivy,requests
+          requirements = python3,kivy,requests,urllib3,certifi,charset-normalizer,idna
           orientation = portrait
           fullscreen = 1
           android.api = 34
@@ -59,19 +59,12 @@ jobs:
 
       - name: Build APK
         run: |
-          set +e
-          yes | buildozer android debug
-          EXIT_CODE=$?
-          set -e
-          if [ $EXIT_CODE -ne 0 ]; then
-            SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
-            SDKMAN=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
-            if [ -n "$SDKMAN" ]; then
-              yes | "$SDKMAN" --sdk_root="$SDK_DIR" --licenses || true
-              "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-            fi
-            yes | buildozer android debug
-          fi
+          set -o pipefail
+          buildozer android debug 2>&1 | tee build.log || {
+            echo "=== LAST 60 LINES BEFORE FAILURE ==="
+            tail -n 60 build.log
+            exit 1
+          }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
