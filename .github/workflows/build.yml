@@ -42,7 +42,7 @@ jobs:
           source.dir = .
           source.include_exts = py,png,jpg,kv,atlas,json,txt
           version = 1.0.0
-          requirements = python3,kivy,requests,urllib3,certifi,charset-normalizer,idna
+          requirements = python3,kivy,requests
           orientation = portrait
           fullscreen = 1
           android.api = 34
@@ -57,10 +57,21 @@ jobs:
             echo "icon.filename = %(source.dir)s/icon.png" >> buildozer.spec
           fi
 
+      - name: Install Android SDK packages
+        run: |
+          set -e
+          yes | buildozer android update || true
+          SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+          SDKMAN=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMAN" ]; then
+            yes | "$SDKMAN" --sdk_root="$SDK_DIR" --licenses || true
+            "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          fi
+
       - name: Build APK
         run: |
           set -o pipefail
-          buildozer android debug 2>&1 | tee build.log || {
+          yes | buildozer android debug 2>&1 | tee build.log || {
             echo "=== LAST 60 LINES BEFORE FAILURE ==="
             tail -n 60 build.log
             exit 1
