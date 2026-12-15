@@ -48,6 +48,7 @@ jobs:
           android.api = 34
           android.minapi = 21
           android.ndk = 25c
+          android.build_tools = 34.0.0
           android.archs = arm64-v8a
           android.accept_sdk_license = True
           android.permissions = INTERNET
@@ -58,7 +59,19 @@ jobs:
 
       - name: Build APK
         run: |
+          set +e
           yes | buildozer android debug
+          EXIT_CODE=$?
+          set -e
+          if [ $EXIT_CODE -ne 0 ]; then
+            SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+            SDKMAN=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
+            if [ -n "$SDKMAN" ]; then
+              yes | "$SDKMAN" --sdk_root="$SDK_DIR" --licenses || true
+              "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+            fi
+            yes | buildozer android debug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -66,4 +79,4 @@ jobs:
           name: Discord-Quests-APK
           path: bin/*.apk
           if-no-files-found: error
-        
+          
