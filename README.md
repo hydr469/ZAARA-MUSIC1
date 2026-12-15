@@ -1,2 +1,0 @@
-# ZAARA-MUSIC1
-ZAARA MUSIC Android App
