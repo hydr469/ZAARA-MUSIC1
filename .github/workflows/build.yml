@@ -2,85 +2,65 @@ name: Build Discord Quests APK
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+    - name: Checkout code
+      uses: actions/checkout@v3
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk \
-            autoconf libtool libtool-bin libltdl-dev pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev
+    - name: Install dependencies
+      run: |
+        pip install Pillow requests
 
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install "Cython==0.29.37" buildozer
+    - name: Generate App Icon
+      run: |
+        python make_icon.py
 
-      - name: Create buildozer.spec
-        run: |
-          cat > buildozer.spec <<'EOF'
-          [app]
-          title = Discord Quests
-          package.name = discordquests
-          package.domain = org.test
-          source.dir = .
-          source.include_exts = py,png,jpg,kv,atlas,json,txt
-          version = 1.0.0
-          requirements = python3,kivy,requests
-          orientation = portrait
-          fullscreen = 1
-          android.api = 34
-          android.minapi = 21
-          android.ndk = 25c
-          android.build_tools = 34.0.0
-          android.archs = arm64-v8a
-          android.accept_sdk_license = True
-          android.permissions = INTERNET
-          EOF
-          if [ -f "icon.png" ]; then
-            echo "icon.filename = %(source.dir)s/icon.png" >> buildozer.spec
-          fi
+    - name: Install Buildozer & Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y git zip unzip openjdk-17-jdk openjdk-17-jre autoconf automake libtool libltdl-dev pkg-config python3-dev python3-pip python3-setuptools libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev wget curl llvm libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev
+        pip install --user Cython==0.29.37 wheel setuptools
+        pip install --user https://github.com/kivy/buildozer/archive/master.zip
+        pip install --user python-for-android
 
-      - name: Install Android SDK packages
-        run: |
-          set -e
-          yes | buildozer android update || true
-          SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
-          SDKMAN=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
-          if [ -n "$SDKMAN" ]; then
-            yes | "$SDKMAN" --sdk_root="$SDK_DIR" --licenses || true
-            "$SDKMAN" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          fi
+    - name: Create buildozer.spec
+      run: |
+        cat > buildozer.spec << EOF
+[app]
+title = Discord Quests
+package.name = discordquests
+package.domain = org.test
+source.dir = .
+source.include_exts = py
+version = 1.0.0
+requirements = python3,kivy,requests
+android.api = 33
+android.minapi = 21
+android.ndk = 25b
+android.sdk = 33
+fullscreen = 1
+window.hide_toolbar = 1
+window.status_bar_color = #5865F2
+icon = icon.png
+EOF
 
-      - name: Build APK
-        run: |
-          set -o pipefail
-          yes | buildozer android debug 2>&1 | tee build.log || {
-            echo "=== LAST 60 LINES BEFORE FAILURE ==="
-            tail -n 60 build.log
-            exit 1
-          }
+    - name: Build APK
+      run: |
+        ~/.local/bin/buildozer android debug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Discord-Quests-APK
-          path: bin/*.apk
-          if-no-files-found: error
-          
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: Discord-Quests-APK
+        path: bin/DiscordQuests-1.0.0-arm64-v8a-debug.apk
