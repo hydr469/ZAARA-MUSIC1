@@ -1,0 +1,64 @@
+name: Build SHADOW STRIKE APK from ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SHADOW_STRIKE_Unity_Prototype.zip"
+      - ".github/workflows/android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Unity project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f SHADOW_STRIKE_Unity_Prototype.zip || {
+            echo "Missing SHADOW_STRIKE_Unity_Prototype.zip in repository root."
+            exit 1
+          }
+          mkdir -p extracted
+          unzip -q SHADOW_STRIKE_Unity_Prototype.zip -d extracted
+          test -d extracted/SHADOW_STRIKE_Unity/Assets
+          test -d extracted/SHADOW_STRIKE_Unity/ProjectSettings
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: extracted/SHADOW_STRIKE_Unity
+          unityVersion: 2022.3.50f1
+          targetPlatform: Android
+          buildsPath: build
+          buildName: SHADOW-STRIKE
+          allowDirtyBuild: true
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apk-artifact
+          APK_PATH="$(find build -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK_PATH" ]; then
+            echo "No APK found. Files under build/:"
+            find build -maxdepth 5 -type f || true
+            exit 1
+          fi
+          cp "$APK_PATH" apk-artifact/SHADOW-STRIKE.apk
+          ls -lh apk-artifact/SHADOW-STRIKE.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHADOW-STRIKE-APK
+          path: apk-artifact/SHADOW-STRIKE.apk
+          if-no-files-found: error
+          retention-days: 14
